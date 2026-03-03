@@ -1,14 +1,32 @@
 import { useState } from 'react';
-import { Activity, Users, Database, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Activity, Users, Database, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
+import { supabase } from './lib/supabase';
 
 function App() {
   const [dbStatus, setDbStatus] = useState('Desconectado');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const connectDB = () => {
+  const connectDB = async () => {
     setDbStatus('Conectando...');
-    setTimeout(() => {
+    setErrorMsg('');
+
+    try {
+      // Tenta fazer uma requisição simples ao banco para checar o status
+      // A tabela 'alunos' precisa existir no seu Supabase
+      const { error } = await supabase.from('alunos').select('id').limit(1);
+
+      if (error) {
+        if (error.message.includes('fetch') || error.message.includes('URL')) {
+          throw new Error("Chaves do Supabase não configuradas no arquivo .env");
+        }
+        throw error;
+      }
+
       setDbStatus('Conectado');
-    }, 1500);
+    } catch (err: any) {
+      setDbStatus('Falha na Conexão');
+      setErrorMsg(err.message || 'Erro de rede ou banco de dados não encontrado.');
+    }
   };
 
   return (
@@ -51,13 +69,26 @@ function App() {
           <p className="text-xl text-gray-400 max-w-2xl mx-auto mb-10 leading-relaxed">
             A plataforma definitiva para automatizar operações, analisar dados de retenção e acelerar o crescimento da Gaia Academia usando tecnologias avançadas de banco de dados e nuvem.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <button className="h-14 px-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-[#0d1117] font-semibold text-lg transition-all flex items-center gap-2" onClick={connectDB}>
-              Conectar Banco de Dados <Database size={20} />
-            </button>
-            <a href="#dashboard" className="h-14 px-8 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 font-semibold text-lg transition-all flex items-center gap-2">
-              Explorar Painel <ArrowRight size={20} />
-            </a>
+          <div className="flex flex-col items-center justify-center gap-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <button
+                className="h-14 px-8 rounded-full bg-emerald-500 hover:bg-emerald-600 text-[#0d1117] font-semibold text-lg transition-all flex items-center gap-2 disabled:opacity-50"
+                onClick={connectDB}
+                disabled={dbStatus === 'Conectando...'}
+              >
+                {dbStatus === 'Conectando...' ? 'Conectando...' : 'Testar Conexão Supabase'} <Database size={20} />
+              </button>
+              <a href="#dashboard" className="h-14 px-8 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 font-semibold text-lg transition-all flex items-center gap-2">
+                Explorar Painel <ArrowRight size={20} />
+              </a>
+            </div>
+
+            {errorMsg && (
+              <div className="mt-4 flex items-center gap-2 text-sm text-red-500 bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 max-w-lg mx-auto">
+                <AlertCircle size={16} className="shrink-0" />
+                <span className="text-left">{errorMsg}</span>
+              </div>
+            )}
           </div>
         </div>
       </section>
